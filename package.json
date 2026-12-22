@@ -1,0 +1,42 @@
+{
+  "name": "dsh-bb-commit-deploy",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "整合 Git 提交（中文提交信息）与测试环境部署：Web 项目用 Jenkins 构建，小程序项目用 HBuilderX 编译后在微信开发者工具中查看。侧边栏面板配置项目、一键运行并实时显示日志。",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "^0.3.0-alpha.1"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ]
+}

@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-bb-commit-deploy
+      name: 'dsh-bb-commit-deploy'
+      config: {}

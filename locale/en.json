@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Commit and deploy",
+    "description": "Commits code with a Chinese commit message and deploys to the test environment: web projects via the Jenkins build app, miniprogram projects via HBuilderX compiled into WeChat DevTools."
+  }
+}
