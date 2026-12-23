@@ -107,9 +107,10 @@ window.__ModuleLoader__.load({
 .cdp-run-row { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: var(--dsw-radius-md, 12px); background: var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-2, #ffffff)); box-shadow: inset 0 0 0 0.5px var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l4, rgba(0, 0, 0, 0.16))); cursor: pointer; transition: background-color 120ms ease; }
 @media (hover: hover) { .cdp-run-row:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(38, 49, 72, 0.06)); } }
 .cdp-run-name { font-weight: 600; font-size: 12px; }
-/* 预览二维码弹窗：遮罩 + 居中卡片，复用项目色板变量 */
-.cdp-qr-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; z-index: 100; }
-.cdp-qr-dialog { width: min(320px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow: auto; background: var(--dsw-alias-bg-layer-2, #ffffff); border-radius: var(--dsw-radius-lg, 16px); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2), inset 0 0 0 0.5px var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08)); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+/* 预览二维码弹窗：原生 dialog 元素（showModal 顶层渲染，不受侧栏容器 overflow/transform 影响） */
+.cdp-qr-dialog { width: min(320px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow: auto; border: none; padding: 14px; background: var(--dsw-alias-bg-layer-2, #ffffff); color: var(--dsw-alias-label-primary, #0f1115); border-radius: var(--dsw-radius-lg, 16px); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2), inset 0 0 0 0.5px var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08)); display: flex; flex-direction: column; gap: 10px; }
+.cdp-qr-dialog:not([open]) { display: none; }
+.cdp-qr-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .cdp-qr-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary, #0f1115); }
 .cdp-qr-sub { font-size: 12px; color: var(--dsw-alias-label-secondary, #6b6f76); line-height: 1.5; }
 .cdp-qr-imgwrap { position: relative; align-self: stretch; width: 100%; aspect-ratio: 1; border-radius: 8px; }
@@ -434,6 +435,62 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // ---------- 预览二维码弹窗 ----------
+    // 原生 <dialog> + showModal()：在浏览器顶层渲染，是真正的模态弹框，
+    // 不受侧栏容器 overflow/transform 影响；Esc、点击遮罩或「关闭」按钮关闭。
+    function QrDialog({ qrcode, onClose, onRegenerate }) {
+      const ref = useRef(null);
+      const cbRef = useRef(null);
+      cbRef.current = { onClose, onRegenerate };
+      useEffect(() => {
+        const el = ref.current;
+        if (!el) return undefined;
+        // Esc 关闭触发的 close 事件 → 同步清空弹窗状态。
+        const handleClose = () => { if (cbRef.current) cbRef.current.onClose(); };
+        el.addEventListener('close', handleClose);
+        if (typeof el.showModal === 'function') {
+          try { el.showModal(); } catch { /* 已打开时忽略 */ }
+        }
+        return () => {
+          el.removeEventListener('close', handleClose);
+          if (el.open) {
+            try { el.close(); } catch { /* ignore */ }
+          }
+        };
+      }, []);
+      return h('dialog', {
+        ref,
+        className: 'cdp-qr-dialog',
+        onClick: (e) => { if (e.target === ref.current && cbRef.current) cbRef.current.onClose(); },
+      },
+        h('div', { className: 'cdp-qr-title' }, `预览二维码 · ${qrcode.project.name}`),
+        h('div', { className: 'cdp-qr-imgwrap' },
+          !qrcode.loading && qrcode.image
+            ? h('img', { className: 'cdp-qr-img', src: `data:${qrcode.mime};base64,${qrcode.image}`, alt: '预览二维码' })
+            : null,
+          qrcode.loading && h('div', { className: 'cdp-qr-loading' },
+            h('div', { className: 'cdp-qr-spin' }),
+            h('span', null, '正在生成预览二维码…（微信开发者工具处理中，通常十几秒到一分钟）'),
+          ),
+        ),
+        qrcode.error && h('div', { className: 'cdp-qr-error' }, qrcode.error),
+        h('div', { className: 'cdp-qr-sub' }, '微信扫码即可在手机上打开开发版小程序；二维码有效期较短，过期请重新生成。扫码人需是该小程序项目的成员。'),
+        h('div', { className: 'cdp-qr-actions' },
+          !qrcode.loading && qrcode.image && h('a', {
+            className: 'cdp-btn',
+            href: `data:${qrcode.mime};base64,${qrcode.image}`,
+            download: `预览二维码-${qrcode.project.name}.${qrcode.mime === 'image/png' ? 'png' : 'jpg'}`,
+          }, '保存图片'),
+          h('button', { className: 'cdp-btn', onClick: () => { if (cbRef.current) cbRef.current.onClose(); } }, '关闭'),
+          h('button', {
+            className: 'cdp-btn primary',
+            disabled: qrcode.loading,
+            onClick: () => { if (cbRef.current) cbRef.current.onRegenerate(qrcode.project); },
+          }, qrcode.loading ? '生成中…' : '重新生成'),
+        ),
+      );
+    }
+
     // ---------- 面板主体 ----------
     function CommitDeployPanel(props) {
       const { sessionId, useSessions } = props || {};
@@ -641,6 +698,12 @@ window.__ModuleLoader__.load({
         }
       }, [cwd]);
 
+      // 关闭弹窗：递增序号让在途的生成响应作废，避免迟到响应把已关闭的弹窗重新打开。
+      const closeQrcode = useCallback(() => {
+        qrSeqRef.current += 1;
+        setQrcode(null);
+      }, []);
+
       // 关闭当前日志视图：留在「日志」tab，回到运行历史列表。
       const closeLog = useCallback(() => {
         closeStream();
@@ -748,35 +811,7 @@ window.__ModuleLoader__.load({
           h('button', { onClick: () => setError('') }, '×'),
         ),
         tabContent,
-        qrcode && h('div', { className: 'cdp-qr-overlay', onClick: () => setQrcode(null) },
-          h('div', { className: 'cdp-qr-dialog', onClick: (e) => e.stopPropagation() },
-            h('div', { className: 'cdp-qr-title' }, `预览二维码 · ${qrcode.project.name}`),
-            h('div', { className: 'cdp-qr-imgwrap' },
-              !qrcode.loading && qrcode.image
-                ? h('img', { className: 'cdp-qr-img', src: `data:${qrcode.mime};base64,${qrcode.image}`, alt: '预览二维码' })
-                : null,
-              qrcode.loading && h('div', { className: 'cdp-qr-loading' },
-                h('div', { className: 'cdp-qr-spin' }),
-                h('span', null, '正在生成预览二维码…（微信开发者工具处理中，通常十几秒到一分钟）'),
-              ),
-            ),
-            qrcode.error && h('div', { className: 'cdp-qr-error' }, qrcode.error),
-            h('div', { className: 'cdp-qr-sub' }, '微信扫码即可在手机上打开开发版小程序；二维码有效期较短，过期请重新生成。扫码人需是该小程序项目的成员。'),
-            h('div', { className: 'cdp-qr-actions' },
-              !qrcode.loading && qrcode.image && h('a', {
-                className: 'cdp-btn',
-                href: `data:${qrcode.mime};base64,${qrcode.image}`,
-                download: `预览二维码-${qrcode.project.name}.${qrcode.mime === 'image/png' ? 'png' : 'jpg'}`,
-              }, '保存图片'),
-              h('button', { className: 'cdp-btn', onClick: () => setQrcode(null) }, '关闭'),
-              h('button', {
-                className: 'cdp-btn primary',
-                disabled: qrcode.loading,
-                onClick: () => openPreviewQrcode(qrcode.project),
-              }, qrcode.loading ? '生成中…' : '重新生成'),
-            ),
-          ),
-        ),
+        qrcode && h(QrDialog, { qrcode, onClose: closeQrcode, onRegenerate: openPreviewQrcode }),
       );
     }
 
