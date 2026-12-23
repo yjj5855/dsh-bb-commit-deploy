@@ -213,6 +213,16 @@ window.__ModuleLoader__.load({
     }
 
     // ---------- 开关（DSH Switch 几何：role=switch + aria-checked 驱动视觉） ----------
+    // ---------- 微信 logo（小程序标识：双气泡轮廓 + 品牌绿 #07C160；眼睛用反向环绕在非零填充下成孔） ----------
+    const WECHAT_BUBBLES_PATH = 'M6 28 C6 21.9 12.3 17 20 17 C27.7 17 34 21.9 34 28 C34 34.1 27.7 39 20 39 C19.1 39 18.2 38.93 17.4 38.78 L10 42.3 L11.9 36.1 C8.4 34 6 31.2 6 28 Z M25 16 C25 11.6 29.5 8 35 8 C40.5 8 45 11.6 45 16 C45 20.4 40.5 24 35 24 C34.3 24 33.6 23.94 32.9 23.82 L38.8 26.8 L37.2 22.2 C32.5 21.8 25 19.8 25 16 Z M13.9 24.8 a1.9 1.9 0 1 0 3.8 0 a1.9 1.9 0 1 0 -3.8 0 Z M22.3 24.8 a1.9 1.9 0 1 0 3.8 0 a1.9 1.9 0 1 0 -3.8 0 Z M30.2 13 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z M36.8 13 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z';
+    function WeChatMark(props) {
+      const size = (props && props.size) || 12;
+      return h('svg', { viewBox: '0 0 48 48', width: size, height: size, 'aria-hidden': true, style: { display: 'block', marginRight: 4, flex: 'none' } },
+        h('path', { fill: '#07C160', d: WECHAT_BUBBLES_PATH }),
+      );
+    }
+
+    // ---------- 开关（DSH Switch 几何：role=switch + aria-checked 驱动视觉） ----------
     function Toggle(props) {
       const { checked, disabled, onChange } = props;
       return h('button', {
@@ -347,7 +357,9 @@ window.__ModuleLoader__.load({
       const prodOn = !!prod.enabled;
       const isWeb = project.type === 'web';
       const chips = [];
-      chips.push(h('span', { key: 'type', className: 'cdp-chip' }, TYPE_LABELS[project.type] || project.type));
+      chips.push(h('span', { key: 'type', className: 'cdp-chip' },
+        project.type === 'miniprogram' ? h(WeChatMark, { size: 12 }) : null,
+        TYPE_LABELS[project.type] || project.type));
       // 推送状态：测试环境勾选了推送，或 Web/正式环境引擎会强制推送时，卡片显示与运行行为一致。
       const effectivePush = !!test.push || isWeb || prodOn;
       chips.push(h('span', { key: 'push', className: `cdp-chip${effectivePush ? ' on' : ''}` }, effectivePush ? '推送' : '不推送'));
