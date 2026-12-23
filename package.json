@@ -1,6 +1,6 @@
 {
   "name": "dsh-bb-commit-deploy",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "整合 Git 提交（中文提交信息）与测试环境部署：Web 项目用 Jenkins 构建，小程序项目用 HBuilderX 编译后在微信开发者工具中查看。侧边栏面板配置项目、一键运行并实时显示日志。",

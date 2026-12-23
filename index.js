@@ -4,7 +4,7 @@
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { runCommitDeploy } from './lib/core.js';
 import { createLlmCommitMessage, COMMIT_PROMPT_SECTION } from './lib/llm.js';
-import { listJenkinsJobs } from './lib/deploy.js';
+import { listJenkinsJobs, generatePreviewQrcode } from './lib/deploy.js';
 import { isGitRepo } from './lib/git.js';
 import { loadStore, saveStore, normalizeWorkspace, getWorkspaceProjects, upsertProject, removeProject } from './lib/projects.js';
 import { createRunManager } from './lib/runs.js';
@@ -300,6 +300,37 @@ function registerRoutes(ctx, deps) {
       }
       const cancelled = runs.cancel(typeof body.runId === 'string' ? body.runId : '');
       return jsonResponse({ ok: true, cancelled });
+    },
+  });
+
+  // POST /preview-qrcode — 生成小程序预览二维码（发给他人扫码测试开发版）。
+  register({
+    path: `${API_BASE}/preview-qrcode`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    async fetch(request) {
+      let body;
+      try {
+        body = await readJsonBody(request);
+      } catch {
+        return jsonResponse({ ok: false, error: '请求体不是合法 JSON' }, 400);
+      }
+      const id = typeof body.id === 'string' ? body.id : '';
+      const workspace = normalizeWorkspace(typeof body.workspace === 'string' ? body.workspace : '');
+      if (!id || !workspace) {
+        return jsonResponse({ ok: false, error: '缺少项目参数' }, 400);
+      }
+      const store = load();
+      const project = getWorkspaceProjects(store, workspace).find((p) => p.id === id);
+      if (!project) return jsonResponse({ ok: false, error: '项目不存在' }, 404);
+      if (project.type === 'web') return jsonResponse({ ok: false, error: '预览二维码仅支持小程序项目' }, 400);
+      try {
+        const res = await generatePreviewQrcode({ workspace: project.path });
+        if (!res.ok) return jsonResponse({ ok: false, error: res.error || '预览二维码生成失败' }, 500);
+        return jsonResponse({ ok: true, image: res.image, mime: res.mime, dist: res.dist });
+      } catch (e) {
+        return jsonResponse({ ok: false, error: `生成预览二维码出错：${e.message}` }, 500);
+      }
     },
   });
 
